@@ -17,6 +17,50 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
 
+### Continue a thread under another account (shadow home)
+
+Give both instances the same **CLAUDE_CONFIG_DIR path** and set **Shadow home path** on the second one:
+
+| Instance        | Binary path | CLAUDE_CONFIG_DIR path | Shadow home path     |
+| --------------- | ----------- | ---------------------- | -------------------- |
+| Claude Work     | `claude`    | Leave empty            | Leave empty          |
+| Claude Personal | `claude`    | Leave empty            | `~/.claude_personal` |
+
+The two fields play different roles. **CLAUDE_CONFIG_DIR path** is the shared home
+and decides which instances count as the same Claude environment; **Shadow home
+path** is the directory the CLI actually runs with, holding that account's
+private files (`.credentials.json` and `.claude.json`). Instances with the same
+`CLAUDE_CONFIG_DIR path` are compatible for continuation, so an existing thread
+can switch between Claude Work and Claude Personal and resume natively under the
+other account.
+
+T3 Code does not yet link shared state into a Claude shadow home for you. Link
+the shared directories back to the shared config dir so both accounts see the
+same sessions, skills, and settings — the `projects` link is what makes
+continuation work, since Claude Code sessions are local transcript files there:
+
+```bash
+# macOS / Linux
+ln -s ~/.claude/projects ~/.claude_personal/projects
+ln -s ~/.claude/skills   ~/.claude_personal/skills
+ln -s ~/.claude/plugins  ~/.claude_personal/plugins
+ln -s ~/.claude/settings.json ~/.claude_personal/settings.json
+```
+
+```text
+:: Windows (no admin needed for directory junctions)
+mklink /J %USERPROFILE%\.claude_personal\projects %USERPROFILE%\.claude\projects
+mklink /J %USERPROFILE%\.claude_personal\skills   %USERPROFILE%\.claude\skills
+mklink /J %USERPROFILE%\.claude_personal\plugins  %USERPROFILE%\.claude\plugins
+mklink %USERPROFILE%\.claude_personal\settings.json %USERPROFILE%\.claude\settings.json
+```
+
+Never link `.credentials.json` or `.claude.json` — separate credentials are the
+point. If you instead put the account directory in **CLAUDE_CONFIG_DIR path** with
+no shadow home, that instance stays a separate Claude environment, isolated
+including its local conversation state, and the picker will not offer it for an
+existing thread.
+
 ## Compact long conversations
 
 - **Auto-compact threshold**: Set **Auto-compact after** (`100000`–`1000000` tokens) in the Claude instance settings to trigger summarization earlier without changing the model's context window.
