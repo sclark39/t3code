@@ -534,12 +534,15 @@ const pluginSkillRoots = Effect.fn("pluginSkillRoots")(function* (
 
 /** The `<org>_<account>` folder Claude syncs the signed-in account's claude.ai plugins into. */
 const resolveSyncedPluginBucket = Effect.fn("resolveSyncedPluginBucket")(function* (
-  config: Pick<ClaudeSettings, "homePath">,
+  config: Pick<ClaudeSettings, "homePath"> & Partial<Pick<ClaudeSettings, "shadowHomePath">>,
   configDirPath: string,
   environment: NodeJS.ProcessEnv,
 ) {
+  // A shadow home signs in on its own, so its account is the one in its own folder.
   const accountConfigPath = yield* claudeAccountConfigPath(
-    config.homePath.trim() || environment.CLAUDE_CONFIG_DIR?.trim() ? configDirPath : undefined,
+    config.homePath.trim() || config.shadowHomePath?.trim() || environment.CLAUDE_CONFIG_DIR?.trim()
+      ? configDirPath
+      : undefined,
   );
   const account = yield* readClaudeOauthAccount(accountConfigPath);
   const organizationId = environment.CLAUDE_CODE_ORGANIZATION_UUID ?? account?.organizationUuid;
@@ -861,7 +864,7 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
 const SYNCED_SKILL_PREFIX = "anthropic-skills";
 
 const discoverSyncedSkillRoot = Effect.fn("discoverSyncedSkillRoot")(function* (
-  config: Pick<ClaudeSettings, "homePath">,
+  config: Pick<ClaudeSettings, "homePath"> & Partial<Pick<ClaudeSettings, "shadowHomePath">>,
   configDirPath: string,
   environment: NodeJS.ProcessEnv,
 ) {
@@ -885,15 +888,18 @@ const discoverSyncedSkillRoot = Effect.fn("discoverSyncedSkillRoot")(function* (
 });
 
 const resolveClaudeConfigDirPath = Effect.fn("resolveClaudeConfigDirPath")(function* (
-  config: Pick<ClaudeSettings, "homePath">,
+  config: Pick<ClaudeSettings, "homePath"> & Partial<Pick<ClaudeSettings, "shadowHomePath">>,
   environment: NodeJS.ProcessEnv,
   cwd?: string,
 ): Effect.fn.Return<string, never, Path.Path> {
   const path = yield* Path.Path;
   const home = yield* HostProcess.HomeDirectory;
-  const homePath = config.homePath.trim();
-  if (homePath.length > 0) {
-    return path.resolve(expandHomePath(homePath, home));
+  // Matches makeClaudeEnvironment: a shadow home is the dir the CLI runs with.
+  const configuredDir = [config.shadowHomePath?.trim() ?? "", config.homePath.trim()].find(
+    (value) => value.length > 0,
+  );
+  if (configuredDir !== undefined) {
+    return path.resolve(expandHomePath(configuredDir, home));
   }
   // Match the spawned CLI: preserve a literal ~ and resolve relative config against workspace cwd.
   const environmentConfigDir = environment.CLAUDE_CONFIG_DIR?.trim() ?? "";
@@ -1077,7 +1083,8 @@ interface ClaudeSkill extends ServerProviderSkill {
 
 /** First name wins: managed skills, then user skills, then project skills. */
 export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* (
-  config: Pick<ClaudeSettings, "homePath"> & Partial<Pick<ClaudeSettings, "launchArgs">>,
+  config: Pick<ClaudeSettings, "homePath"> &
+    Partial<Pick<ClaudeSettings, "shadowHomePath" | "launchArgs">>,
   cwd?: string,
   environment?: NodeJS.ProcessEnv,
 ): Effect.fn.Return<ReadonlyArray<ClaudeSkill>, never, FileSystem.FileSystem | Path.Path> {

@@ -29,7 +29,10 @@ import * as Schema from "effect/Schema";
 import { parse as parseJsonc } from "jsonc-parser";
 import { parse as parseToml } from "smol-toml";
 
-import { resolveClaudeHomePath } from "../provider/Drivers/ClaudeHome.ts";
+import {
+  resolveClaudeConfigDirPath,
+  resolveClaudeHomePath,
+} from "../provider/Drivers/ClaudeHome.ts";
 import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
 import { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
@@ -283,10 +286,13 @@ const configFiles = Effect.fn("AgentMcpServers.configFiles")(function* (
     if (Option.isNone(config)) continue;
     const configDir = variable(instance, "CLAUDE_CONFIG_DIR");
     // Without CLAUDE_CONFIG_DIR, Claude keeps .claude.json in the home folder, not ~/.claude.
+    // Fork: a shadow home is the folder Claude runs with, so its own .claude.json is the one read.
     const folder =
-      config.value.homePath.trim().length > 0 || configDir.length > 0
-        ? yield* resolveClaudeHomePath(config.value, { CLAUDE_CONFIG_DIR: configDir })
-        : home;
+      config.value.shadowHomePath.trim().length > 0
+        ? yield* resolveClaudeConfigDirPath(config.value, { CLAUDE_CONFIG_DIR: configDir })
+        : config.value.homePath.trim().length > 0 || configDir.length > 0
+          ? yield* resolveClaudeHomePath(config.value, { CLAUDE_CONFIG_DIR: configDir })
+          : home;
     claudeFiles.push(path.join(folder, ".claude.json"));
   }
   const codexFiles: Array<string> = [];
