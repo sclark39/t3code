@@ -30,6 +30,7 @@ import {
   normalizePastedCloneUrl,
   parseAddProjectRemoteSource,
   resolveAddProjectPath,
+  resolveNewProjectsRoot,
   sortAddProjectProviderSources,
   type OfferedSourceControlProviders,
   type AddProjectRemoteSource,
@@ -476,7 +477,7 @@ function useEnvironmentOptions(
         platform: platformFromOs(config?.environment.platform.os ?? null),
         machine: resolveEnvironmentMachineKind(config ?? null),
         baseDirectory: config?.settings.addProjectBaseDirectory ?? null,
-        newProjectsRoot: config?.newProjectsRoot ?? null,
+        newProjectsRoot: resolveNewProjectsRoot(config),
         connectionState: runtime?.connectionState ?? "available",
         connectionError: runtime?.connectionError ?? null,
         ...(runtime?.i18nConnectionError === undefined

@@ -3,6 +3,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
+import { resolveNewProjectsRoot } from "@t3tools/client-runtime/operations/projects";
 import {
   DEFAULT_SERVER_SETTINGS,
   type ScopedProjectRef,
@@ -213,7 +214,9 @@ export function createNewThreadHandler(router: AnyRouter) {
           projectFile,
         ),
         workspaceRoot: project?.workspaceRoot ?? null,
-        newProjectsRoot: environmentServerConfigs.get(projectRef.environmentId)?.newProjectsRoot,
+        newProjectsRoot:
+          resolveNewProjectsRoot(environmentServerConfigs.get(projectRef.environmentId)) ??
+          undefined,
         projectHasThreads:
           readThreadShells().some(
             (thread) =>

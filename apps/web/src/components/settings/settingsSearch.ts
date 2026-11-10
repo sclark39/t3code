@@ -945,6 +945,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("ghq clone destination host owner repository root layout")],
   },
   {
+    id: "new-projects-folder",
+    title: msg("New projects folder"),
+    to: "/settings/general",
+    scope: "environment-defaults",
+    searchTerms: [msg("new project root directory location path create goes in")],
+  },
+  {
     id: "unpin-confirmation",
     title: msg("Unpin confirmation"),
     to: "/settings/general",
