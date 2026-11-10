@@ -1146,6 +1146,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "new-projects-folder",
+    title: msg("New projects folder"),
+    to: "/settings/general",
+    scope: "environment-defaults",
+    searchTerms: [msg("new project root directory location path create goes in")],
+  },
+  {
     id: "unpin-confirmation",
     title: msg("Unpin confirmation"),
     to: "/settings/general",

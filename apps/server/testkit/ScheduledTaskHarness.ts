@@ -212,6 +212,8 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
         layerGitWorkflow,
         layerNode,
         layerDatabase,
+        // Fork: the new-projects folder setting is read from server settings.
+        layerServerSettings,
       ),
     ),
   );

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import {
   type SourceControlDiscoveryResult,
   SourceControlProviderKind,
@@ -16,6 +18,7 @@ import {
   type KnownSourceControlHosts,
   normalizePastedCloneUrl,
   resolveAddProjectEnvironment,
+  resolveNewProjectsRoot,
 } from "./projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
 
@@ -365,5 +368,32 @@ describe("resolveAddProjectEnvironment", () => {
     };
     expect(resolveAddProjectEnvironment([offline, connected], offline.environmentId)).toBeNull();
     expect(resolveAddProjectEnvironment([offline, connected], null)).toBe(connected);
+  });
+});
+
+describe("resolveNewProjectsRoot", () => {
+  const config = (newProjectsRoot: string | undefined, setting: string | undefined) =>
+    ({
+      ...(newProjectsRoot === undefined ? {} : { newProjectsRoot }),
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        ...(setting === undefined ? {} : { newProjectsRoot: setting }),
+      },
+    }) as Pick<ServerConfig, "newProjectsRoot" | "settings">;
+
+  it("is null without a config or when the server cannot create named projects", () => {
+    expect(resolveNewProjectsRoot(null)).toBeNull();
+    expect(resolveNewProjectsRoot(undefined)).toBeNull();
+    expect(resolveNewProjectsRoot(config(undefined, "/elsewhere"))).toBeNull();
+  });
+
+  it("uses the server default when the setting is empty", () => {
+    expect(resolveNewProjectsRoot(config("/data/projects", ""))).toBe("/data/projects");
+    expect(resolveNewProjectsRoot(config("/data/projects", "   "))).toBe("/data/projects");
+  });
+
+  it("prefers the setting so a change on the settings page shows before reconnect", () => {
+    expect(resolveNewProjectsRoot(config("/data/projects", "/srv/projects"))).toBe("/srv/projects");
+    expect(resolveNewProjectsRoot(config("/data/projects", " ~/Code "))).toBe("~/Code");
   });
 });

@@ -7,6 +7,7 @@ import {
   getCloneDestinationPath,
   getCloneDirectoryName,
   getCloneDirectoryPath,
+  resolveNewProjectsRoot,
 } from "@t3tools/client-runtime/operations/projects";
 import {
   findPromptLinkProjects,
@@ -224,7 +225,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
           : undefined;
     const environmentId = environment?.environmentId ?? null;
     const serverConfig = environment?.serverConfig ?? null;
-    const newProjectsRoot = serverConfig?.newProjectsRoot ?? null;
+    const newProjectsRoot = resolveNewProjectsRoot(serverConfig);
     if (environmentId === null || serverConfig === null || newProjectsRoot === null) {
       setState({
         status: "failed",
