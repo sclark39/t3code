@@ -252,6 +252,7 @@ import { cn, isMacPlatform, randomUUID } from "~/lib/utils";
 import {
   getComposerPromptLengthValidationMessage,
   getComposerSubmissionValidationMessage,
+  isBlankComposerSubmission,
   isComposerSubmissionBlocked,
   submitComposerDraft,
 } from "./composerSubmission";
@@ -2497,6 +2498,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       countPreparingComposerImages(attachmentTargetKey) === 0 &&
       onSteerNextQueuedMessage()
     ) {
+      return true;
+    }
+    // Fork: plain Enter on an empty composer also sends the oldest queued message.
+    if (
+      isBlankComposerSubmission({
+        prompt: promptRef.current,
+        hasSendableContent: composerSendState.hasSendableContent,
+        answeringPendingUserInput: activePendingProgress !== null,
+        editingQueuedMessage: isEditingQueuedMessage,
+      }) &&
+      !composerDraftHasUserContent(getComposerDraft(composerDraftTarget)) &&
+      countPreparingComposerImages(attachmentTargetKey) === 0 &&
+      onSteerNextQueuedMessage()
+    ) {
+      event?.preventDefault();
       return true;
     }
     // An empty draft has nothing to send; Enter does what the Resume thread button does.
