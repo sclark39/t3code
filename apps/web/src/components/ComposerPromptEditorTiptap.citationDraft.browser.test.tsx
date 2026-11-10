@@ -273,3 +273,30 @@ it("focuses the citation comment button on Shift+Tab after saving a citation com
 
   await expect.element(screen.getByRole("button", { name: "Edit citation comment" })).toHaveFocus();
 });
+
+it("cancelling a fresh citation removes the chip and the line break behind it", async () => {
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  const promptWithBreak = `See ${serializeAssistantCitation(citation)}\nmore`;
+  await using screen = await render(
+    <Composer question={false} editorRef={editorRef} initialPrompt={promptWithBreak} />,
+  );
+  const drafts = () => screen.container.querySelector("output")?.dataset;
+
+  const sourceAnchor = findAssistantCitationSourceAnchor(document, citation);
+  if (!sourceAnchor) throw new Error("Citation source did not resolve");
+  await act(async () =>
+    editorRef.current?.requestCitationComment({
+      previousValue: "See more",
+      value: promptWithBreak,
+      citationStart: "See ".length,
+      sourceAnchor,
+      insertedSpaces: { before: false, after: true },
+    }),
+  );
+  const comment = page.getByLabelText("Comment on selected text");
+  await expect.element(comment).toBeVisible();
+  await comment.click();
+  await userEvent.keyboard("{Escape}");
+
+  await vi.waitFor(() => expect(drafts()?.prompt).toBe("See more"));
+});
