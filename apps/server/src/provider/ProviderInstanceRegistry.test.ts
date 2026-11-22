@@ -472,13 +472,14 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       const reason = "Example Corp's policy does not allow the Codex provider.";
       const { registry } = yield* makeProviderInstanceRegistry({
         drivers: [CodexDriver],
-        configMap: { [instanceId]: { driver: ProviderDriverKind.make("codex") } },
+        configMap: { [instanceId]: { driver: ProviderDriverKind.make("codex"), initials: "WORK" } },
         blockedReason: (driver) => (driver === "codex" ? reason : undefined),
       });
 
       expect(yield* registry.getInstance(instanceId)).toBeUndefined();
       const [unavailable] = yield* registry.listUnavailable;
       expect(unavailable?.instanceId).toBe(instanceId);
+      expect(unavailable?.initials).toBe("WORK");
       expect(unavailable?.availability).toBe("unavailable");
       expect(unavailable?.unavailableReason).toBe(reason);
     }).pipe(Effect.provide(layerTest)),

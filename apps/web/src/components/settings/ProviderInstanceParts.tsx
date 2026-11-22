@@ -77,7 +77,14 @@ export function providerInstanceView(
   };
 }
 
-export function ProviderTitleIcon({ instance }: { readonly instance: ProviderInstanceConfig }) {
+export function ProviderTitleIcon({
+  instance,
+  icon,
+}: {
+  readonly instance: ProviderInstanceConfig;
+  /** Draws the instance with this icon choice in place of its own, without a badge. */
+  readonly icon?: string | undefined;
+}) {
   const accentColor = normalizeProviderAccentColor(instance.accentColor);
   const local = readProviderConfigText(instance.config, "source") === "local";
   return (
@@ -85,6 +92,9 @@ export function ProviderTitleIcon({ instance }: { readonly instance: ProviderIns
       driverKind={instance.driver}
       displayName={providerInstanceName(instance)}
       accentColor={accentColor}
+      // The stored look is passed outright: the one found by display name lags an edit made here.
+      initials={instance.initials ?? ""}
+      icon={icon ?? instance.icon ?? ""}
       acpRegistryAgentId={
         local ? undefined : (readProviderConfigText(instance.config, "agentId") ?? undefined)
       }
@@ -93,7 +103,7 @@ export function ProviderTitleIcon({ instance }: { readonly instance: ProviderIns
           ? undefined
           : (readProviderConfigText(instance.config, "registryIconUrl") ?? undefined)
       }
-      showBadge={Boolean(accentColor)}
+      showBadge={icon === undefined && (Boolean(accentColor) || instance.initials !== undefined)}
       className="h-5 min-w-5"
       size="compact"
       iconClassName="size-4 text-foreground/80"

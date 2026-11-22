@@ -440,6 +440,16 @@ export function withProviderAccentColor(
   return accentColor ? { ...rest, accentColor } : rest;
 }
 
+/** Sets or clears the badge letters or the icon chosen for an instance. */
+export function withProviderLook(
+  instance: ProviderInstanceConfig,
+  field: "initials" | "icon",
+  value: string | undefined,
+): ProviderInstanceConfig {
+  const { [field]: _omit, ...rest } = instance;
+  return value ? { ...rest, [field]: value } : rest;
+}
+
 export function withProviderConfig(
   instance: ProviderInstanceConfig,
   config: Record<string, unknown> | undefined,

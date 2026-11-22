@@ -2,6 +2,7 @@ import { type CSSProperties, memo } from "react";
 
 import {
   normalizeProviderAccentColor,
+  normalizeProviderInstanceInitials,
   providerAccentForegroundColor,
   providerInstanceGlyphs,
   providerInstanceInitials,
@@ -22,6 +23,11 @@ import {
 import { cn } from "~/lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
+import {
+  PROVIDER_INSTANCE_GLYPHS,
+  TINTED_PROVIDER_LOGO,
+  useProviderInstanceLook,
+} from "./providerInstanceLook";
 import {
   AcpRegistryAgentIcon,
   officialAcpRegistryIconUrlForAgentId,
@@ -92,6 +98,9 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   driverKind: ProviderDriverKind;
   displayName: string;
   accentColor?: string | undefined;
+  /** Given, even empty, these replace the look found by driver and display name. */
+  initials?: string | undefined;
+  icon?: string | undefined;
   acpRegistryAgentId?: string | undefined;
   acpRegistryIconUrl?: string | undefined;
   showBadge?: boolean;
@@ -120,12 +129,25 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       } as CSSProperties)
     : undefined;
   const badgeContent = props.badgeContent ?? "initials";
-  const iconClassName = cn(props.size === "compact" && "size-3.5", props.iconClassName);
+  const look = useProviderInstanceLook(props.driverKind, props.displayName);
+  const customInitials = normalizeProviderInstanceInitials(props.initials ?? look.initials);
+  const initials = customInitials ?? props.badgeText ?? providerInstanceInitials(props.displayName);
+  const icon = props.icon ?? look.icon;
+  const Glyph = icon === undefined ? undefined : PROVIDER_INSTANCE_GLYPHS.get(icon)?.Icon;
+  const iconClassName = cn(
+    props.size === "compact" && "size-3.5",
+    props.iconClassName,
+    accentColor &&
+      icon === TINTED_PROVIDER_LOGO &&
+      "fill-(--provider-accent) text-(--provider-accent) dark:fill-(--provider-accent)",
+  );
   const isAcpRegistry = props.driverKind === "acpRegistry";
   // A custom OpenAI-compatible endpoint has no brand: show its name, marked with the protocol.
   const isCustomEndpoint = props.driverKind === "openaiCompatible";
-  const [firstGlyph, ...restGlyphs] = isCustomEndpoint
-    ? providerInstanceGlyphs(providerInstanceInitials(props.displayName))
+  // A chosen glyph replaces the name tile, so the endpoint then takes a badge like any other.
+  const showsNameTile = isCustomEndpoint && !Glyph;
+  const [firstGlyph, ...restGlyphs] = showsNameTile
+    ? providerInstanceGlyphs(customInitials ?? providerInstanceInitials(props.displayName))
     : [];
   const acpRegistryIconUrl = resolveProviderInstanceAcpRegistryIconUrl({
     driverKind: props.driverKind,
@@ -140,7 +162,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   const corner = placement === "corner";
   const inline = placement === "inline";
   const initialsTab =
-    !isCustomEndpoint && props.showBadge && badgeContent === "initials" ? (
+    !showsNameTile && props.showBadge && badgeContent === "initials" ? (
       <span
         className={cn(
           "pointer-events-none z-30 flex shrink-0 items-center justify-center font-bold leading-none tracking-wide whitespace-nowrap",
@@ -171,7 +193,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
         }}
         aria-hidden
       >
-        {props.badgeText ?? providerInstanceInitials(props.displayName)}
+        {initials}
       </span>
     ) : null;
 
@@ -184,7 +206,16 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       style={accentStyle}
       data-provider-accent-color={accentColor}
     >
-      {isAcpRegistry ? (
+      {Glyph ? (
+        <Glyph
+          className={cn(
+            "size-5 shrink-0",
+            iconClassName,
+            accentColor && "text-(--provider-accent)",
+          )}
+          aria-hidden
+        />
+      ) : isAcpRegistry ? (
         <AcpRegistryAgentIcon
           className={cn("size-5 rounded-none bg-transparent", iconClassName)}
           fallbackClassName="size-full"
@@ -226,11 +257,11 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
             iconClassName,
           )}
         >
-          {props.badgeText ?? providerInstanceInitials(props.displayName)}
+          {initials}
         </span>
       )}
       {initialsTab}
-      {!isCustomEndpoint && props.showBadge && badgeContent === "none" ? (
+      {!showsNameTile && props.showBadge && badgeContent === "none" ? (
         <span
           className={cn(
             "pointer-events-none absolute right-0 bottom-0 z-10 flex h-3.5 min-w-3.5 rounded-full border shadow-sm",

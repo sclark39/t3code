@@ -19,10 +19,15 @@ import {
   withProviderDisplayName,
   withProviderEnabled,
   withProviderEnvironment,
+  withProviderLook,
   missingProviderProgram,
   signInKeyText,
 } from "@t3tools/client-runtime/provider-instance-settings";
 import { providerModelsForDisplay } from "@t3tools/client-runtime/provider-models";
+import {
+  normalizeProviderInstanceInitials,
+  providerInstanceInitials,
+} from "@t3tools/client-runtime/state/provider-instance-display";
 import type { AcpRegistryUrlAuthAction } from "@t3tools/contracts/acpRegistry";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
@@ -72,6 +77,7 @@ import {
 } from "./customModelSaves.logic";
 import { InlineCodeText } from "./InlineCodeText";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
+import { ProviderInstanceIconPicker } from "./ProviderInstanceIconPicker";
 import {
   ProviderSignInKeyRow,
   ProviderEnvironmentSection,
@@ -719,6 +725,34 @@ export function ProviderInstanceDetail({
                 onCommit={(value) =>
                   nameSave.track(onUpdate(withProviderAccentColor(instance, value)))
                 }
+              />
+              <ProviderInstanceIconPicker
+                displayName={name}
+                value={instance.icon}
+                renderIcon={(icon) => <ProviderTitleIcon instance={instance} icon={icon} />}
+                onCommit={(icon) =>
+                  nameSave.track(onUpdate(withProviderLook(instance, "icon", icon)))
+                }
+              />
+              <DraftInput
+                id={`provider-instance-${instanceId}-initials`}
+                aria-label={gt`Badge letters`}
+                size="sm"
+                className="w-16 shrink-0"
+                value={instance.initials ?? ""}
+                onCommit={(value) =>
+                  nameSave.track(
+                    onUpdate(
+                      withProviderLook(
+                        instance,
+                        "initials",
+                        normalizeProviderInstanceInitials(value),
+                      ),
+                    ),
+                  )
+                }
+                placeholder={providerInstanceInitials(name)}
+                spellCheck={false}
               />
               <DraftInput
                 id={`provider-instance-${instanceId}-display-name`}

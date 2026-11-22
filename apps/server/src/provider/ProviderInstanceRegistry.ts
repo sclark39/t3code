@@ -80,6 +80,8 @@ const withoutPresentation = ({
   displayName: _displayName,
   accentColor: _accentColor,
   usageAccess: _usageAccess,
+  initials: _initials,
+  icon: _icon,
   ...runtime
 }: ProviderInstanceConfig) => runtime;
 
@@ -103,6 +105,16 @@ function catalogOnly(a: ProviderInstanceConfig, b: ProviderInstanceConfig): bool
   );
 }
 
+// Drivers build their own snapshots; the badge letters and icon are added here so no driver has to carry them.
+const withInstanceLook = (
+  snapshot: ServerProvider,
+  entry: ProviderInstanceConfig,
+): ServerProvider => ({
+  ...snapshot,
+  ...(entry.initials ? { initials: entry.initials } : {}),
+  ...(entry.icon ? { icon: entry.icon } : {}),
+});
+
 // Drivers stamp the presentation they were created with into every snapshot, so a renamed
 // instance kept live restamps what it reports. Clients learn `investigatesCheckout` here too.
 const withLivePresentation = (
@@ -123,6 +135,8 @@ const withLivePresentation = (
       if (stamped) next[key] = stamped;
       else delete next[key];
     }
+    if (current.initials) next.initials = current.initials;
+    if (current.icon) next.icon = current.icon;
     return next;
   };
   const { snapshot, snapshotForCwd } = instance;
@@ -648,7 +662,7 @@ const makeReconcile = <R>(input: {
         if (result.kind === "live") {
           builtEntries.set(instanceId, result.live);
         } else {
-          builtUnavailable.set(instanceId, result.snapshot);
+          builtUnavailable.set(instanceId, withInstanceLook(result.snapshot, entry));
           if (result.secretsUnreadable) builtSecretsUnreadable.set(instanceId, entry);
           if (result.secrets) failedSecrets.set(instanceId, result.secrets);
         }
