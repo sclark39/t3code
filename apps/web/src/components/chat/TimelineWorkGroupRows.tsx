@@ -75,7 +75,8 @@ export const WorkGroupSection = memo(function WorkGroupSection({
   isExpandedToolGroup: boolean;
   displayLabel?: string | undefined;
 }) {
-  const { workspaceRoot, routeThreadKey, pendingApprovals } = use(TimelineRowCtx);
+  const { workspaceRoot, routeThreadKey, pendingApprovals, workGroupViewState } =
+    use(TimelineRowCtx);
   const gt = useGT();
   const nonEmptyEntries = groupedEntries.filter((entry) => {
     const item = entry.projectedItem?.item;
@@ -84,9 +85,16 @@ export const WorkGroupSection = memo(function WorkGroupSection({
       workEntryIsVisibleInGroup(entry, isExpandedToolGroup)
     );
   });
+  const showsThoughtsInFull =
+    isExpandedToolGroup && nonEmptyEntries.every((entry) => entry.itemType === "reasoning");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records the thoughts shown in full in the view state kept outside React, so each stays open once it gets a row of its own
+  useLayoutEffect(() => {
+    if (!showsThoughtsInFull) return;
+    for (const entry of nonEmptyEntries) workGroupViewState.expandedEntries.add(entry.id);
+  }, [showsThoughtsInFull, nonEmptyEntries, workGroupViewState]);
 
   if (nonEmptyEntries.length === 0) return null;
-  if (isExpandedToolGroup && nonEmptyEntries.every((entry) => entry.itemType === "reasoning")) {
+  if (showsThoughtsInFull) {
     return <ReasoningTraceContent entries={nonEmptyEntries} />;
   }
   if (isExpandedToolGroup) {
