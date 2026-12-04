@@ -48,6 +48,16 @@ While enabled, Active is sorted by most recent return (manual reordering is paus
 
 Enable **Settings → Labs → Boring sidebar (group by project)** on web/desktop (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and sidebar drag-reordering are disabled (dragging a thread onto the composer still works).
 
+### View options (this fork)
+
+The **View** button beside **Projects** groups the Active threads (web/desktop, saved per device):
+
+- **Group by**: pick any of **Folder**, **Project**, and **Time**; the order you pick them in is the nesting order. Time groups are Today, Last 3 days, Last week, Last month, and Older, by each thread's last message or run. While a grouping is on, it replaces the Labs folder sidebar.
+- **Thread order**: grouping never reorders threads. Each group keeps the order of the ungrouped list, and you can drag a thread within its own group.
+- **Group order**: projects follow **Settings → General → Project order**; a folder follows its first project. Drag a project or folder header to fix its place; **Reset group order** returns to automatic order.
+- **Project folders**: a folder is a named set of projects, unrelated to repositories or directories. Create folders and assign projects (one folder each) under **View → Project folders…**. Each folder also appears in the **Projects** menu to show only its projects.
+- **Settled threads**: keep the shelf at the bottom or hide it.
+
 ## Settle, snooze, and archive
 
 | Action      | When to use          | Effect                                                                                                                                         |
