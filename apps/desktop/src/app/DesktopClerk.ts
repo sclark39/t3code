@@ -205,6 +205,16 @@ export const make = Effect.gen(function* () {
       }).pipe(Effect.orDie),
   );
 
+  // Fork: the bridge registers the bare executable, so in a run from source the sign-in
+  // callback link would open Electron without this app. Name the entry script too.
+  const entryScript = process.defaultApp ? process.argv[1] : undefined;
+  if (entryScript) {
+    yield* ElectronApp.registerSourceRunProtocolClient(
+      ElectronProtocol.getDesktopScheme(environment.isDevelopment),
+      path.resolve(entryScript),
+    );
+  }
+
   return DesktopClerk.of({
     configure: Effect.fn("desktop.clerk.configure")(function* (options) {
       const electronApp = yield* ElectronApp.ElectronApp;

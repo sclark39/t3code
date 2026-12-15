@@ -105,6 +105,13 @@ export function toSystemLocaleTag(identifier: string, hourCycle?: "h12" | "h23")
   }
 }
 
+// Fork: Electron registers a link scheme for the bare executable; a run from source also
+// needs its entry script named, or the link opens Electron without the app.
+export const registerSourceRunProtocolClient = (protocol: string, entryScript: string) =>
+  Effect.sync(() =>
+    Electron.app.setAsDefaultProtocolClient(protocol, process.execPath, [entryScript]),
+  );
+
 /** @public */
 export const make = ElectronApp.of({
   metadata: Effect.gen(function* () {
