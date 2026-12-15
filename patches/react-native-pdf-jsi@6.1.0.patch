@@ -1,3 +1,16 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index fe4769242899bdbc2677db3f8e2ff9ff8892ebbb..056b7a4a60154525d74b6bc547d14f1126d5e605 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -145,7 +145,7 @@ android {
+     externalNativeBuild {
+         cmake {
+             path "CMakeLists.txt"
+-            version "3.22.1"
++            // No CMake version pin: 3.22.1's Ninja cannot build from a long Windows path.
+         }
+     }
+ 
 diff --git a/android/src/main/java/org/wonday/pdf/viewer/LruByteCache.kt b/android/src/main/java/org/wonday/pdf/viewer/LruByteCache.kt
 index c85bc1347643a681086461cdb61772aa3aace39e..5884311ec5d7b5655bd6c00e9f4b48b43f081733 100644
 --- a/android/src/main/java/org/wonday/pdf/viewer/LruByteCache.kt
