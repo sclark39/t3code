@@ -277,6 +277,18 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { SidebarTimeGroupHeader, sidebarTimeGroupRowId } from "./sidebar/SidebarTimeGroupHeader";
+import { SidebarViewMenu } from "./sidebar/SidebarViewMenu";
+import {
+  groupSidebarThreadsByTime,
+  resolveSidebarTimeGroupActiveOrder,
+  SIDEBAR_TIME_LEVEL,
+} from "./sidebar/sidebarTimeGroups.logic";
+import {
+  toggleSidebarTimeGroup,
+  useSidebarTimeGroupNow,
+  useSidebarViewSettings,
+} from "./sidebar/useSidebarViewSettings";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import {
   composerDraftHasUserContent,
@@ -546,6 +558,8 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
+  // Fork: the collapsed time groups when Active is grouped by time; null draws it ungrouped.
+  readonly timeGroupsCollapsed: readonly string[] | null;
 }) {
   const {
     projectScopeKey,
@@ -559,6 +573,7 @@ function useSidebarThreads(input: {
     departingThreadKey,
     folderGroups,
     keepEmptyFolders: keepEmpty,
+    timeGroupsCollapsed,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
@@ -675,11 +690,27 @@ function useSidebarThreads(input: {
             canShowLess: showAll && hidden.length > 0,
           };
         });
+  // Fork: time groups split Active and leave each group's thread order alone.
+  const timeGroupNowMs = useSidebarTimeGroupNow();
+  const timeRows =
+    timeGroupsCollapsed === null
+      ? null
+      : groupSidebarThreadsByTime({
+          threads: activeThreads,
+          nowMs: timeGroupNowMs,
+          collapsedIds: new Set(timeGroupsCollapsed),
+          isRouteThread: (thread) => threadShellKey(thread) === routeRowThreadKey,
+        });
+  const timeActiveThreads =
+    timeRows === null
+      ? null
+      : timeRows.flatMap((row) => (row.kind === "thread" ? [row.thread] : []));
   const orderedThreads = [
     ...pinnedThreads,
-    ...(projectFolders === null
-      ? activeThreads
-      : projectFolders.flatMap((folder) => folder.threads)),
+    ...(timeActiveThreads ??
+      (projectFolders === null
+        ? activeThreads
+        : projectFolders.flatMap((folder) => folder.threads))),
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
@@ -725,6 +756,8 @@ function useSidebarThreads(input: {
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
+    timeRows,
+    timeActiveThreads,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
@@ -739,7 +772,12 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
-    threadByKey: new Map(orderedThreads.map((thread) => [threadShellKey(thread), thread] as const)),
+    threadByKey: new Map(
+      // Fork: a drop is planned over every Active thread, also those a closed time group hides.
+      [...(timeRows === null ? [] : activeThreads), ...orderedThreads].map(
+        (thread) => [threadShellKey(thread), thread] as const,
+      ),
+    ),
     settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
     snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
     sectionByThreadKey,
@@ -1101,7 +1139,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       );
     },
   });
-  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
+  // Fork: grouping Active by time replaces the Labs folder sidebar while it is on.
+  const timeGroupingEnabled = useSidebarViewSettings().groupBy.includes(SIDEBAR_TIME_LEVEL);
+  const timeGroupsCollapsed = useSidebarViewSettings().collapsed;
+  const boringSidebarEnabled =
+    useClientSettings((settings) => settings.boringSidebarEnabled) && !timeGroupingEnabled;
   const manualProjectOrder = useClientSettings(
     (settings) => settings.sidebarProjectSortOrder === "manual",
   );
@@ -1500,6 +1542,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     workingShelfExpanded,
     toggleWorkingShelf,
     projectFolders,
+    timeRows,
+    timeActiveThreads,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
     renderedSettledThreads,
@@ -1530,6 +1574,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : null,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+    timeGroupsCollapsed: timeGroupingEnabled ? timeGroupsCollapsed : null,
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -1537,7 +1582,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     useSidebarOutlines({
       sections: [
         ["pinned", pinnedThreads],
-        ["active", projectFolders === null ? activeThreads : []],
+        // Fork: time groups list each thread on its own, so thread groups stay out of Active.
+        ["active", projectFolders === null && timeRows === null ? activeThreads : []],
         ["working", workingShelfExpanded ? visibleWorkingThreads : []],
         ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
         ["settled", settledShelfExpanded ? renderedSettledThreads : []],
@@ -2567,7 +2613,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const pinnedRows = rowsOf(pinnedThreads, "pinned");
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
-    const activeRows = rowsOf(activeThreads, "active");
+    // Fork: time groups list Active rows in the order the groups draw them.
+    const activeRows = rowsOf(timeActiveThreads ?? activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...activeRows);
     if (workingThreads.length > 0) {
@@ -2626,6 +2673,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           `${folder.group.projectKey}:${folder.canShowLess}:${folder.threads.map(threadShellKey).join(",")}`,
       )
       .join("\n") ?? "",
+    timeRows?.map((row) => (row.kind === "header" ? row.bucket : "")).join("\n") ?? "",
     draftIds.join("\n"),
   ].join("\0");
   const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
@@ -2685,8 +2733,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const dragActivationY = dragState?.activationY;
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
   const planDrop = (activeKey: string, overId: string) => {
-    const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
-    if (target === null) return null;
+    const listTarget = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
+    if (listTarget === null) return null;
+    // Fork: a drop among time groups is planned against the ungrouped Active order.
+    let target = listTarget;
+    if (timeRows !== null && listTarget.section === "active") {
+      if (groupOutlines.has(activeKey)) return null;
+      const activeOrder = resolveSidebarTimeGroupActiveOrder({
+        activeKey,
+        renderedOrder: listTarget.activeOrder,
+        flatOrder: activeKeys,
+        bucketByThreadKey: new Map(
+          timeRows.flatMap((row) =>
+            row.kind === "thread" ? [[threadShellKey(row.thread), row.bucket] as const] : [],
+          ),
+        ),
+        fromOtherSection: sectionByThreadKey.get(activeKey) !== "active",
+      });
+      if (activeOrder === null) return null;
+      target = { ...listTarget, activeOrder };
+    }
     const outline = groupOutlines.get(activeKey);
     if (outline) {
       const pinned = target.section === "pinned";
@@ -3817,23 +3883,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <SidebarThreadHeader
               hasProjects={projects.length > 0 || excludedIds.length > 0}
               projectScope={
-                <SidebarProjectScopeMenu
-                  triggerRef={projectScopeTriggerRef}
-                  environments={environments}
-                  excludedEnvironmentIds={excludedEnvironmentIds}
-                  onChangeEnvironmentFilter={changeEnvironmentFilter}
-                  scopeGroups={scopeGroups}
-                  scopedProjectGroups={scopedProjectGroups}
-                  projectScopeKeys={projectScopeKeys}
-                  showProjectEnvironments={showProjectEnvironments}
-                  primaryEnvironmentId={primaryEnvironmentId}
-                  environmentMachineById={environmentMachineById}
-                  keybindings={keybindings}
-                  onSetProjectScopeKeys={setProjectScopeKeys}
-                  onToggleProjectScopeKey={toggleProjectScopeKey}
-                  onOpenProjectSettings={openProjectSettings}
-                  onOpenAddProject={openAddProjectCommandPalette}
-                />
+                <>
+                  <SidebarProjectScopeMenu
+                    triggerRef={projectScopeTriggerRef}
+                    environments={environments}
+                    excludedEnvironmentIds={excludedEnvironmentIds}
+                    onChangeEnvironmentFilter={changeEnvironmentFilter}
+                    scopeGroups={scopeGroups}
+                    scopedProjectGroups={scopedProjectGroups}
+                    projectScopeKeys={projectScopeKeys}
+                    showProjectEnvironments={showProjectEnvironments}
+                    primaryEnvironmentId={primaryEnvironmentId}
+                    environmentMachineById={environmentMachineById}
+                    keybindings={keybindings}
+                    onSetProjectScopeKeys={setProjectScopeKeys}
+                    onToggleProjectScopeKey={toggleProjectScopeKey}
+                    onOpenProjectSettings={openProjectSettings}
+                    onOpenAddProject={openAddProjectCommandPalette}
+                  />
+                  <SidebarViewMenu />
+                </>
               }
               onNewThread={handleNewThreadClick}
               newThreadDisabled={projects.length === 0}
@@ -4066,6 +4135,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       section: SidebarSection,
                       // The tree row of the project folder this row sits in.
                       folderRow?: string,
+                      // Fork: the tree row of the time group this card sits in.
+                      timeGroupRow?: string,
                     ) => {
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
@@ -4113,6 +4184,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           navigationParent={
                             outline?.id ??
                             folderRow ??
+                            timeGroupRow ??
                             (section === "working" || section === "snoozed" || section === "settled"
                               ? `shelf:${section}`
                               : undefined)
@@ -4296,6 +4368,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
                         if (projectFolders !== null && item.section === "active") continue;
+                        // Fork: so do time groups.
+                        if (timeRows !== null && item.section === "active") continue;
                         if (!item.hidden)
                           items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
                         continue;
@@ -4396,6 +4470,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               isDropTarget={dragTargetSection === "active"}
                             />,
                           );
+                          // Fork: the time groups, each header followed by its cards.
+                          for (const row of timeRows ?? []) {
+                            items.push(
+                              row.kind === "header" ? (
+                                <SidebarTimeGroupHeader
+                                  key={sidebarTimeGroupRowId(row.bucket)}
+                                  bucket={row.bucket}
+                                  collapsed={row.collapsed}
+                                  hiddenThreads={row.hiddenThreads}
+                                  onToggle={toggleSidebarTimeGroup}
+                                />
+                              ) : (
+                                renderThreadRow(
+                                  row.thread,
+                                  "active",
+                                  undefined,
+                                  sidebarTimeGroupRowId(row.bucket),
+                                )
+                              ),
+                            );
+                          }
                           break;
                         case "working-header":
                           items.push(

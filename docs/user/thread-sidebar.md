@@ -80,6 +80,12 @@ Enable **Settings → Labs → Boring sidebar (group by project)** on web, deskt
 
 On web and desktop, set **Settings → General → Project order** to **Manual**, then drag a project heading onto another heading to move the folder and its threads. Pinned projects stay above unpinned projects.
 
+### Group threads by time (this fork)
+
+On web and desktop, open **View** beside **Projects** and turn on **Group active threads by time** (saved per device). Active threads list under Today, Last 3 days, Last week, Last month, and Older, by each thread's last message or run. Click a heading to collapse its group.
+
+Grouping never reorders threads: each group keeps the order of the ungrouped list, and you can drag a thread within its own group. While it is on, it replaces the Labs folder sidebar, and thread groups (beta) do not show in Active.
+
 ## Settle, snooze, and archive
 
 | Action      | When to use          | Effect                                                                                                                                         |
